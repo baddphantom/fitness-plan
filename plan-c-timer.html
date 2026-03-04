@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Plan C">
+    <title>Plan C — Sunday Full Session</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a1a;
+            --surface: #16162a;
+            --warmup: #f39c12;
+            --work: #e74c3c;
+            --rest: #2ecc71;
+            --cooldown: #3498db;
+            --text: #ecf0f1;
+            --dim: #636e72;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100dvh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .screen {
+            position: absolute; inset: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 24px;
+            padding-top: max(24px, env(safe-area-inset-top));
+            padding-bottom: max(24px, env(safe-area-inset-bottom));
+            transition: opacity 0.4s ease, transform 0.4s ease;
+        }
+        .screen.hidden { opacity: 0; pointer-events: none; transform: scale(0.96); }
+
+        #start-screen { gap: 20px; }
+        .plan-badge { font-size: 13px; font-weight: 700; letter-spacing: 4px; color: var(--work); }
+        .plan-title { font-size: 38px; font-weight: 800; text-align: center; line-height: 1.05; }
+        .plan-subtitle { font-size: 15px; color: var(--dim); text-align: center; max-width: 280px; }
+
+        .blocks-list { width: 100%; max-width: 300px; }
+        .block-item { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; }
+        .block-dot { width: 4px; height: 20px; border-radius: 2px; flex-shrink: 0; }
+        .block-name { flex: 1; }
+        .block-dur { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+        .plan-stats { display: flex; gap: 36px; }
+        .stat { text-align: center; }
+        .stat-value { font-size: 26px; font-weight: 700; }
+        .stat-label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 2px; }
+
+        .week-selector { display: flex; gap: 10px; }
+        .week-btn {
+            padding: 9px 18px; border: 2px solid #333; border-radius: 10px;
+            background: transparent; color: var(--text); font-size: 13px;
+            font-weight: 600; cursor: pointer; transition: all 0.2s;
+        }
+        .week-btn.active { border-color: var(--cooldown); background: var(--cooldown); }
+
+        .start-btn {
+            width: 130px; height: 130px; border-radius: 50%;
+            border: 3px solid var(--work); background: transparent;
+            color: var(--work); font-size: 20px; font-weight: 800;
+            letter-spacing: 3px; cursor: pointer; transition: all 0.25s;
+        }
+        .start-btn:active { background: var(--work); color: #fff; transform: scale(0.94); }
+
+        #countdown-screen { z-index: 10; }
+        .countdown-number { font-size: 130px; font-weight: 900; color: var(--work); }
+        .countdown-number.pop { animation: pop 0.6s ease-out; }
+        @keyframes pop { 0%{transform:scale(0.4);opacity:0} 60%{transform:scale(1.15);opacity:1} 100%{transform:scale(1)} }
+
+        #timer-screen { justify-content: space-between; padding: 16px 20px; gap: 0; transition: background 0.5s ease; }
+        .phase-label { font-size: 12px; font-weight: 700; letter-spacing: 2px; padding: 6px 16px; border-radius: 20px; transition: all 0.3s; }
+
+        .timer-container { position: relative; width: 200px; height: 200px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .timer-ring { position: absolute; inset: 0; transform: rotate(-90deg); }
+        .timer-ring-bg { fill: none; stroke: var(--surface); stroke-width: 8; }
+        .timer-ring-progress { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke 0.4s; }
+        .timer-seconds { font-size: 60px; font-weight: 800; font-variant-numeric: tabular-nums; transition: color 0.3s; }
+
+        .exercise-info { text-align: center; min-height: 80px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .next-up-badge { font-size: 11px; font-weight: 700; letter-spacing: 3px; margin-bottom: 4px; opacity: 0; transition: opacity 0.3s; }
+        .next-up-badge.visible { opacity: 1; }
+        .exercise-name { font-size: 26px; font-weight: 800; line-height: 1.15; max-width: 320px; }
+        .exercise-name.enter { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+        .exercise-instruction { font-size: 13px; color: var(--dim); max-width: 300px; line-height: 1.4; margin-top: 5px; }
+
+        .bottom-section { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 10px; }
+        .progress-container { width: 100%; height: 5px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+        .progress-bar { height: 100%; border-radius: 3px; transition: width 0.15s linear, background 0.4s; width: 0; }
+        .time-remaining { font-size: 12px; color: var(--dim); text-align: center; font-variant-numeric: tabular-nums; }
+        .next-preview { font-size: 13px; color: var(--dim); text-align: center; }
+        .next-preview strong { color: var(--text); }
+
+        .controls { display: flex; gap: 10px; justify-content: center; width: 100%; max-width: 400px; }
+        .ctrl-btn { border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: all 0.15s; background: var(--surface); color: var(--text); }
+        .ctrl-btn:active { transform: scale(0.94); opacity: 0.8; }
+        .btn-pause { padding: 13px 0; flex: 1; }
+        .btn-skip { padding: 13px 0; flex: 1; color: var(--dim); }
+        .btn-sound { padding: 13px 16px; color: var(--dim); font-size: 18px; }
+
+        #complete-screen { gap: 20px; }
+        .done-icon { font-size: 60px; }
+        .done-title { font-size: 34px; font-weight: 800; text-align: center; line-height: 1.1; }
+        .done-subtitle { font-size: 18px; color: var(--dim); font-variant-numeric: tabular-nums; }
+        .done-stats { display: flex; gap: 40px; }
+        .restart-btn { padding: 14px 36px; border: 2px solid var(--rest); border-radius: 14px; background: transparent; color: var(--rest); font-size: 17px; font-weight: 700; cursor: pointer; transition: all 0.2s; margin-top: 8px; }
+        .restart-btn:active { background: var(--rest); color: #fff; }
+        .paused-pulse { animation: pausePulse 1.5s ease-in-out infinite; }
+        @keyframes pausePulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+    </style>
+</head>
+<body>
+
+<div id="start-screen" class="screen">
+    <div class="plan-badge">PLAN C</div>
+    <div class="plan-title">Sunday<br>Full Session</div>
+    <div class="plan-subtitle">Cardio, circuits, squats, core & pull-ups</div>
+    <div class="blocks-list">
+        <div class="block-item"><div class="block-dot" style="background:var(--warmup)"></div><span class="block-name">Warm-up</span><span class="block-dur">5 min</span></div>
+        <div class="block-item"><div class="block-dot" style="background:var(--work)"></div><span class="block-name">Treadmill Endurance</span><span class="block-dur">15 min</span></div>
+        <div class="block-item"><div class="block-dot" style="background:var(--work)"></div><span class="block-name">Full Body Circuit × 2</span><span class="block-dur">14 min</span></div>
+        <div class="block-item"><div class="block-dot" style="background:var(--warmup)"></div><span class="block-name">Squat & Core Supersets</span><span class="block-dur">10 min</span></div>
+        <div class="block-item"><div class="block-dot" style="background:#9b59b6"></div><span class="block-name">Pull-up Progression</span><span class="block-dur">10 min</span></div>
+        <div class="block-item"><div class="block-dot" style="background:var(--cooldown)"></div><span class="block-name">Cool-down & Stretch</span><span class="block-dur">6 min</span></div>
+    </div>
+    <div class="plan-stats">
+        <div class="stat"><div class="stat-value">6</div><div class="stat-label">Blocks</div></div>
+        <div class="stat"><div class="stat-value" id="est-time">~60 min</div><div class="stat-label">Duration</div></div>
+    </div>
+    <div>
+        <div style="text-align:center;margin-bottom:6px;font-size:11px;color:var(--dim);letter-spacing:1px">PULL-UP PROGRAM</div>
+        <div class="week-selector">
+            <button class="week-btn active" data-week="1">Weeks 1–4</button>
+            <button class="week-btn" data-week="2">Weeks 5–8</button>
+        </div>
+    </div>
+    <button class="start-btn" id="start-btn">START</button>
+</div>
+
+<div id="countdown-screen" class="screen hidden">
+    <div class="countdown-number" id="cd-num">3</div>
+</div>
+
+<div id="timer-screen" class="screen hidden">
+    <div class="phase-label" id="phase-label">WARM-UP</div>
+    <div class="timer-container">
+        <svg class="timer-ring" viewBox="0 0 200 200">
+            <circle class="timer-ring-bg" cx="100" cy="100" r="88"/>
+            <circle class="timer-ring-progress" id="ring" cx="100" cy="100" r="88" stroke-dasharray="552.92" stroke-dashoffset="0"/>
+        </svg>
+        <div class="timer-seconds" id="secs">90</div>
+    </div>
+    <div class="exercise-info">
+        <div class="next-up-badge" id="next-badge">NEXT UP</div>
+        <div class="exercise-name" id="ex-name">Treadmill Walk</div>
+        <div class="exercise-instruction" id="ex-instr">5 km/h</div>
+    </div>
+    <div class="bottom-section">
+        <div class="progress-container"><div class="progress-bar" id="pbar"></div></div>
+        <div class="time-remaining" id="time-rem">60:00 remaining</div>
+        <div class="next-preview" id="next-preview"></div>
+    </div>
+    <div class="controls">
+        <button class="ctrl-btn btn-sound" id="btn-sound">🔊</button>
+        <button class="ctrl-btn btn-pause" id="btn-pause">⏸ Pause</button>
+        <button class="ctrl-btn btn-skip" id="btn-skip">Skip ⏭</button>
+    </div>
+</div>
+
+<div id="complete-screen" class="screen hidden">
+    <div class="done-icon">💪</div>
+    <div class="done-title">Full Session<br>Complete!</div>
+    <div class="done-subtitle" id="done-time">60:00</div>
+    <div class="done-stats">
+        <div class="stat"><div class="stat-value" id="done-ex">0</div><div class="stat-label">Exercises</div></div>
+        <div class="stat"><div class="stat-value">6</div><div class="stat-label">Blocks</div></div>
+    </div>
+    <button class="restart-btn" id="restart-btn">↻ Again</button>
+</div>
+
+<script>
+const CIRC = 2 * Math.PI * 88;
+const COLORS = { warmup: '#f39c12', work: '#e74c3c', transition: '#2ecc71', cooldown: '#3498db', pullup: '#9b59b6' };
+
+const BODY_CIRCUIT = [
+    { name: 'Sumo Squats', instruction: '10 kg dumbbell — wide stance, deep' },
+    { name: 'Push-up Variations', instruction: 'Wide → regular → diamond (switch each round)' },
+    { name: 'Bent-over Rows', instruction: '10 kg each — pull to hip, squeeze back' },
+    { name: 'Walking Lunges', instruction: '4 kg each — alternating, controlled' },
+    { name: 'Dead Hang', instruction: 'Hang from bar — max hold, grip hard' },
+    { name: 'Overhead Press', instruction: '4 kg each — full lockout overhead' },
+    { name: 'Hanging Knee Raises', instruction: 'Hang from bar, pull knees to chest' },
+    { name: 'Lateral Raises', instruction: '2 kg each — slow, control the negative' },
+];
+
+const SUPERSETS = [
+    { sq: { name: 'Split Squat L', instruction: '10 kg goblet — left leg forward, deep' },
+      co: { name: 'Hanging Leg Raises', instruction: 'Straight legs if possible, or knees' } },
+    { sq: { name: 'Split Squat R', instruction: '10 kg goblet — right leg forward, deep' },
+      co: { name: 'Russian Twists', instruction: '4 kg — sit, lean back, twist side to side' } },
+    { sq: { name: 'Goblet Squat Pulse', instruction: '10 kg — stay low, pulse up and down' },
+      co: { name: 'Dead Bugs', instruction: 'Lie back — opposite arm & leg extend, alternate' } },
+    { sq: { name: 'Jump Squats', instruction: 'Bodyweight — deep squat, explode up' },
+      co: { name: 'Hollow Body Hold', instruction: 'Lie back — arms overhead, legs up, hold tight' } },
+    { sq: { name: 'Wall Sit', instruction: 'Back flat against wall — hold position' },
+      co: { name: 'Bicycle Crunches', instruction: 'Elbow to opposite knee, alternate fast' } },
+];
+
+const PULLUPS_W14 = [
+    { name: 'Max Pull-ups', instruction: 'Do as many full pull-ups as you can' },
+    { name: 'Negative Pull-ups', instruction: '5 reps — jump up, lower for 5 seconds each' },
+    { name: 'Dead Hang', instruction: 'Hang as long as possible — grip endurance' },
+    { name: 'Negative Pull-ups', instruction: '5 reps — jump up, 5-second slow descent' },
+    { name: 'Chin-ups', instruction: 'Underhand grip — do max reps or negatives' },
+    { name: 'Dead Hang', instruction: 'Final hang — squeeze every second' },
+];
+
+const PULLUPS_W58 = [
+    { name: 'Pull-ups', instruction: 'Overhand grip — max reps with good form' },
+    { name: 'Pull-ups', instruction: 'Max reps — fight for every rep' },
+    { name: 'Chin-ups', instruction: 'Underhand grip — max reps' },
+    { name: 'Negative Pull-ups', instruction: '8 reps — 3-second controlled descent' },
+    { name: 'Dead Hang', instruction: 'Max hold — finish strong' },
+];
+
+let weekRange = 1;
+
+function buildTimeline() {
+    const t = [];
+    const pullups = weekRange === 1 ? PULLUPS_W14 : PULLUPS_W58;
+
+    // Block 1 — Warm-up (5 min)
+    t.push({ name: 'Treadmill Walk', instruction: '5 km/h — ease into it', duration: 90, type: 'warmup', phase: 'WARM-UP' });
+    t.push({ name: 'Dynamic Stretches', instruction: 'Leg swings, arm circles, torso twists', duration: 90, type: 'warmup', phase: 'WARM-UP' });
+    t.push({ name: 'Light Jog', instruction: '7-8 km/h — get the heart rate up', duration: 120, type: 'warmup', phase: 'WARM-UP' });
+
+    // Block 2 — Treadmill Endurance (15 min)
+    const P2 = 'ENDURANCE RUN';
+    t.push({ name: 'Jog', instruction: '8-9 km/h — find your rhythm', duration: 180, type: 'warmup', phase: P2 });
+    t.push({ name: 'Run', instruction: '10 km/h — moderate push', duration: 120, type: 'work', phase: P2 });
+    t.push({ name: 'Walk', instruction: '5 km/h — recover', duration: 60, type: 'cooldown', phase: P2 });
+    t.push({ name: 'Run', instruction: '10-11 km/h — sustained effort', duration: 180, type: 'work', phase: P2 });
+    t.push({ name: 'Walk', instruction: '5 km/h — recover', duration: 60, type: 'cooldown', phase: P2 });
+    t.push({ name: 'Run', instruction: '10-11 km/h — push through!', duration: 180, type: 'work', phase: P2 });
+    t.push({ name: 'Jog → Walk', instruction: 'Bring heart rate down — step off after', duration: 120, type: 'cooldown', phase: P2 });
+
+    // Transition to Circuit
+    t.push({ name: 'Get Ready', nextEx: BODY_CIRCUIT[0].name, nextInstr: 'Grab dumbbells — circuit time', duration: 15, type: 'transition', phase: 'CIRCUIT · R1' });
+
+    // Block 3 — Full Body Circuit (2 rounds)
+    for (let r = 0; r < 2; r++) {
+        const phase = `CIRCUIT · R${r+1}`;
+        BODY_CIRCUIT.forEach((ex, i) => {
+            if (i > 0) t.push({ name: 'Rest', nextEx: ex.name, nextInstr: ex.instruction, duration: 15, type: 'transition', phase });
+            t.push({ ...ex, duration: 40, type: 'work', phase });
+        });
+        if (r === 0) {
+            t.push({ name: 'Round Break', nextEx: BODY_CIRCUIT[0].name, nextInstr: 'Round 2 — push harder this time!', duration: 60, type: 'transition', phase: 'CIRCUIT · R2' });
+        }
+    }
+
+    // Transition to Squat & Core
+    t.push({ name: 'Get Ready', nextEx: SUPERSETS[0].sq.name, nextInstr: 'Superset block — squat + core pairs', duration: 15, type: 'transition', phase: 'SQUAT & CORE' });
+
+    // Block 4 — Squat & Core Supersets
+    SUPERSETS.forEach((ss, i) => {
+        const label = `SQUAT & CORE · ${i+1}/5`;
+        t.push({ ...ss.sq, duration: 40, type: 'work', phase: label });
+        t.push({ name: 'Switch', nextEx: ss.co.name, nextInstr: ss.co.instruction, duration: 10, type: 'transition', phase: label });
+        t.push({ ...ss.co, duration: 40, type: 'work', phase: label });
+        if (i < SUPERSETS.length - 1) {
+            t.push({ name: 'Rest', nextEx: SUPERSETS[i+1].sq.name, nextInstr: SUPERSETS[i+1].sq.instruction, duration: 30, type: 'transition', phase: `SQUAT & CORE · ${i+2}/5` });
+        }
+    });
+
+    // Transition to Pull-ups
+    t.push({ name: 'Get Ready', nextEx: pullups[0].name, nextInstr: 'Pull-up bar time — give it all', duration: 15, type: 'transition', phase: 'PULL-UPS' });
+
+    // Block 5 — Pull-up Progression
+    const restDur = weekRange === 1 ? 55 : 65;
+    pullups.forEach((ex, i) => {
+        const phase = `PULL-UPS · SET ${i+1}/${pullups.length}`;
+        t.push({ ...ex, duration: 50, type: 'pullup', phase });
+        if (i < pullups.length - 1) {
+            t.push({ name: 'Rest', nextEx: pullups[i+1].name, nextInstr: pullups[i+1].instruction, duration: restDur, type: 'transition', phase: `PULL-UPS · REST` });
+        }
+    });
+
+    // Block 6 — Cool-down (6 min)
+    const P6 = 'COOL-DOWN';
+    t.push({ name: 'Slow Walk', instruction: '4 km/h — on treadmill, wind down', duration: 120, type: 'cooldown', phase: P6 });
+    t.push({ name: 'Quad & Hamstring', instruction: '20s each leg — quad stretch, then hamstring', duration: 90, type: 'cooldown', phase: P6 });
+    t.push({ name: 'Upper Body Stretch', instruction: 'Chest 20s, lat stretch on bar 20s, shoulders 20s/arm', duration: 90, type: 'cooldown', phase: P6 });
+    t.push({ name: 'Forward Fold & Twist', instruction: '30s fold, 15s spinal twist each side', duration: 60, type: 'cooldown', phase: P6 });
+
+    return t;
+}
+
+function fmt(sec) { return Math.floor(sec/60) + ':' + String(Math.floor(sec%60)).padStart(2,'0'); }
+
+// ===== AUDIO =====
+let ctx = null, soundOn = true;
+function initAudio() { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+function tone(freq, dur, vol=0.3) {
+    if (!soundOn || !ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+}
+function beepGo()   { tone(880, 0.15, 0.5); }
+function beepTick() { tone(660, 0.08, 0.3); }
+function beepRest() { tone(440, 0.2, 0.25); }
+function beepDone() { tone(523,0.15,0.3); setTimeout(()=>tone(659,0.15,0.3),150); setTimeout(()=>tone(784,0.2,0.35),300); setTimeout(()=>tone(1047,0.35,0.45),500); }
+function speak(text) {
+    if (!soundOn || !('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.rate = 1.1; u.volume = 0.9;
+    speechSynthesis.speak(u);
+}
+
+let wl = null;
+async function lockScreen() { try { if ('wakeLock' in navigator) wl = await navigator.wakeLock.request('screen'); } catch(e) {} }
+function unlockScreen() { if (wl) { wl.release(); wl = null; } }
+
+const $ = id => document.getElementById(id);
+const screens = { start: $('start-screen'), cd: $('countdown-screen'), timer: $('timer-screen'), done: $('complete-screen') };
+function show(key) { Object.values(screens).forEach(s => s.classList.add('hidden')); screens[key].classList.remove('hidden'); }
+
+let timeline = [], idx = 0, total = 0;
+let segStart = 0, segDur = 0, paused = false, pausedRem = 0;
+let running = false, ticker = null, lastBeep = -1;
+
+// Week selector
+document.querySelectorAll('.week-btn').forEach(b => {
+    b.addEventListener('click', () => {
+        document.querySelectorAll('.week-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        weekRange = +b.dataset.week;
+    });
+});
+
+$('start-btn').addEventListener('click', () => {
+    initAudio(); lockScreen(); show('cd');
+    let c = 3;
+    const cdEl = $('cd-num');
+    cdEl.textContent = c; cdEl.classList.remove('pop'); void cdEl.offsetWidth; cdEl.classList.add('pop'); beepTick();
+    const iv = setInterval(() => {
+        c--;
+        if (c > 0) { cdEl.textContent = c; cdEl.classList.remove('pop'); void cdEl.offsetWidth; cdEl.classList.add('pop'); beepTick(); }
+        else if (c === 0) { cdEl.textContent = 'GO!'; cdEl.classList.remove('pop'); void cdEl.offsetWidth; cdEl.classList.add('pop'); beepGo(); }
+        else { clearInterval(iv); begin(); }
+    }, 1000);
+});
+
+function begin() {
+    timeline = buildTimeline();
+    total = timeline.reduce((s, x) => s + x.duration, 0);
+    $('est-time').textContent = fmt(total);
+    idx = 0; running = true; paused = false;
+    show('timer'); startSeg();
+}
+
+function startSeg() {
+    if (idx >= timeline.length) { finish(); return; }
+    const seg = timeline[idx];
+    segDur = seg.duration; segStart = Date.now(); lastBeep = -1;
+    if (seg.type === 'transition') { beepRest(); }
+    else { beepGo(); speak(seg.name); }
+    updateDisplay(seg, seg.duration);
+    if (ticker) clearInterval(ticker);
+    ticker = setInterval(tick, 50);
+}
+
+function tick() {
+    if (paused) return;
+    const seg = timeline[idx];
+    const elapsed = (Date.now() - segStart) / 1000;
+    const rem = Math.max(0, segDur - elapsed);
+    updateDisplay(seg, rem);
+    const s = Math.ceil(rem);
+    if (s <= 3 && s > 0 && s !== lastBeep && seg.type !== 'transition') { lastBeep = s; beepTick(); }
+    if (rem <= 0) { clearInterval(ticker); idx++; startSeg(); }
+}
+
+function getElapsedTotal(rem) {
+    let e = 0; for (let i = 0; i < idx; i++) e += timeline[i].duration;
+    return e + (timeline[idx].duration - rem);
+}
+
+function nextNonTransition(fromIdx) {
+    for (let i = fromIdx + 1; i < timeline.length; i++) if (timeline[i].type !== 'transition') return timeline[i].name;
+    return null;
+}
+
+function updateDisplay(seg, rem) {
+    const color = seg.type === 'pullup' ? COLORS.pullup : (COLORS[seg.type] || COLORS.work);
+    const frac = rem / segDur;
+    $('ring').style.strokeDashoffset = CIRC * (1 - frac);
+    $('ring').style.stroke = color;
+    $('secs').textContent = Math.ceil(rem);
+    $('secs').style.color = color;
+    $('phase-label').textContent = seg.phase;
+    $('phase-label').style.color = color;
+    $('phase-label').style.background = color + '18';
+
+    const badge = $('next-badge'), nameEl = $('ex-name'), instrEl = $('ex-instr');
+    if (seg.type === 'transition') {
+        badge.textContent = seg.name === 'Rest' || seg.name === 'Round Break' ? 'REST' : seg.name === 'Switch' ? 'SWITCH' : 'NEXT UP';
+        badge.style.color = color; badge.classList.add('visible');
+        nameEl.textContent = seg.nextEx;
+        instrEl.textContent = seg.nextInstr || 'Get into position';
+    } else {
+        badge.classList.remove('visible');
+        nameEl.textContent = seg.name;
+        instrEl.textContent = seg.instruction || '';
+    }
+
+    const totalElapsed = getElapsedTotal(rem);
+    $('pbar').style.width = (totalElapsed / total * 100) + '%';
+    $('pbar').style.background = color;
+    $('time-rem').textContent = fmt(total - totalElapsed) + ' remaining';
+    const next = nextNonTransition(seg.type === 'transition' ? idx + 1 : idx);
+    $('next-preview').innerHTML = next ? `Next: <strong>${next}</strong>` : '';
+    screens.timer.style.background = `radial-gradient(circle at 50% 25%, ${color}0d 0%, #0a0a1a 60%)`;
+}
+
+$('btn-pause').addEventListener('click', () => {
+    if (paused) {
+        paused = false; segStart = Date.now() - ((segDur - pausedRem) * 1000);
+        $('btn-pause').textContent = '⏸ Pause'; $('secs').classList.remove('paused-pulse');
+        if (ctx?.state === 'suspended') ctx.resume();
+    } else {
+        paused = true; pausedRem = Math.max(0, segDur - (Date.now() - segStart) / 1000);
+        $('btn-pause').textContent = '▶ Resume'; $('secs').classList.add('paused-pulse');
+    }
+});
+$('btn-skip').addEventListener('click', () => { if (!running) return; clearInterval(ticker); idx++; startSeg(); });
+$('btn-sound').addEventListener('click', () => { soundOn = !soundOn; $('btn-sound').textContent = soundOn ? '🔊' : '🔇'; if (!soundOn) speechSynthesis.cancel(); });
+
+function finish() {
+    running = false; clearInterval(ticker); unlockScreen(); beepDone(); show('done');
+    $('done-time').textContent = fmt(total);
+    $('done-ex').textContent = timeline.filter(s => s.type === 'work' || s.type === 'pullup').length;
+}
+$('restart-btn').addEventListener('click', () => show('start'));
+
+let prevIdx = -1;
+new MutationObserver(() => {
+    if (idx !== prevIdx) { prevIdx = idx; const el = $('ex-name'); el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); }
+}).observe($('ex-name'), { childList: true });
+</script>
+</body>
+</html>
